@@ -91,27 +91,27 @@ export default function AIAssistantDashboard() {
     } catch (e) {
       console.warn("AI endpoint unreachable. Rendering offline answer.");
       // Fallback answers for offline mock demonstration
-      let answer = "I'm having trouble connecting to the database API right now. Please verify that the FastAPI backend is running.";
+      let answer = "**[SIMULATION RESULTS (OFFLINE)]**\n\nI'm having trouble connecting to the database API right now. Please verify that the FastAPI backend is running.";
       let data = undefined;
       let visType = "text";
 
       const query = text.toLowerCase();
       if (query.includes("emirates") || query.includes("delayed")) {
-        answer = "I searched the local flights cache and found **1** active Emirates (UAE) flight with a predicted delay threshold greater than 10 minutes.";
+        answer = "**[SIMULATION RESULTS (OFFLINE)]**\n\nI searched the local flights cache and found **1** active Emirates (UAE) flight with a predicted delay threshold greater than 10 minutes.";
         data = [{ id: 101, callsign: "UAE201", icao24: "3C66A1", aircraft: "B77W", origin: "OMDB", destination: "KJFK", status: "delayed", predicted_delay: 24, confidence: 0.94 }];
         visType = "table";
       } else if (query.includes("feet") || query.includes("altitude") || query.includes("above")) {
-        answer = "I queried the TimescaleDB telemetry log. Here are the active flights currently cruising above the requested altitude threshold:";
+        answer = "**[SIMULATION RESULTS (OFFLINE)]**\n\nI queried the TimescaleDB telemetry log. Here are the active flights currently cruising above the requested altitude threshold:";
         data = [
           { flight_id: 1, callsign: "UAE201", icao24: "3C66A1", aircraft: "B77W", altitude: 38000, ground_speed: 485, heading: 295 },
           { flight_id: 2, callsign: "DAL108", icao24: "A01A3C", aircraft: "A359", altitude: 35000, ground_speed: 450, heading: 82 }
         ];
         visType = "table";
       } else if (query.includes("jfk") || query.includes("airport")) {
-        answer = "### Airport Intelligence: **John F. Kennedy Intl Airport (KJFK)**\n- **City/Country**: New York, US\n- **Active Departures**: 3\n- **Active Arrivals**: 2\n- **Delayed Flights**: 1\n- **Congestion Index**: **45%** (Moderate operational load)";
+        answer = "**[SIMULATION RESULTS (OFFLINE)]**\n\n### Airport Intelligence: **John F. Kennedy Intl Airport (KJFK)**\n- **City/Country**: New York, US\n- **Active Departures**: 3\n- **Active Arrivals**: 2\n- **Delayed Flights**: 1\n- **Congestion Index**: **45%** (Moderate operational load)";
         visType = "text";
       } else if (query.includes("anomaly") || query.includes("anomalies") || query.includes("alerts")) {
-        answer = "I scanned the security anomaly log and found **2** telemetry integrity flags in the past 60 minutes:";
+        answer = "**[SIMULATION RESULTS (OFFLINE)]**\n\nI scanned the security anomaly log and found **2** telemetry integrity flags in the past 60 minutes:";
         data = [
           { flight_callsign: "UAE201", timestamp: "12:30:15", type: "GPS Spoofing", description: "GPS coordinates jumped 210 nm in 3 seconds near OMDB airspace.", severity: "high" },
           { flight_callsign: "DAL108", timestamp: "11:45:02", type: "Physics Violation", description: "Impossible vertical speed rate of climb: 14,800 ft/min.", severity: "medium" }

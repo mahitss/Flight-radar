@@ -42,8 +42,8 @@ export default function OverviewDashboard() {
   const [anomalies, setAnomalies] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Mock static charts data
-  const delayChartData = [
+  // Dynamic state declarations for charts
+  const [delayChartData, setDelayChartData] = useState<any[]>([
     { name: "KJFK (New York)", Delay: 18 },
     { name: "EGLL (London)", Delay: 24 },
     { name: "OMDB (Dubai)", Delay: 12 },
@@ -51,17 +51,17 @@ export default function OverviewDashboard() {
     { name: "RJTT (Tokyo)", Delay: 15 },
     { name: "LFPG (Paris)", Delay: 21 },
     { name: "YSSY (Sydney)", Delay: 6 }
-  ];
+  ]);
 
-  const airlineData = [
+  const [airlineData, setAirlineData] = useState<any[]>([
     { name: "Emirates", value: 30, color: "#10B981" },
     { name: "Delta", value: 25, color: "#00E5FF" },
     { name: "British Airways", value: 18, color: "#3B82F6" },
     { name: "Singapore Airlines", value: 15, color: "#8B5CF6" },
     { name: "Others", value: 12, color: "#64748B" }
-  ];
+  ]);
 
-  const activityData = [
+  const [activityData, setActivityData] = useState<any[]>([
     { time: "09:00", active: 4 },
     { time: "10:00", active: 5 },
     { time: "11:00", active: 6 },
@@ -69,7 +69,7 @@ export default function OverviewDashboard() {
     { time: "13:00", active: 6 },
     { time: "14:00", active: 8 },
     { time: "15:00", active: 9 }
-  ];
+  ]);
 
   useEffect(() => {
     async function fetchData() {
@@ -85,8 +85,26 @@ export default function OverviewDashboard() {
           const anomaliesData = await anomaliesRes.json();
           setAnomalies(anomaliesData);
         }
+
+        const delayChartRes = await fetch(`${API_BASE_URL}/analytics/delay-chart`);
+        if (delayChartRes.ok) {
+          const delayData = await delayChartRes.json();
+          setDelayChartData(delayData);
+        }
+
+        const airlineChartRes = await fetch(`${API_BASE_URL}/analytics/airline-chart`);
+        if (airlineChartRes.ok) {
+          const airData = await airlineChartRes.json();
+          setAirlineData(airData);
+        }
+
+        const activityChartRes = await fetch(`${API_BASE_URL}/analytics/activity-chart`);
+        if (activityChartRes.ok) {
+          const actData = await activityChartRes.json();
+          setActivityData(actData);
+        }
       } catch (error) {
-        console.warn("Backend API not reachable. Using seeded mock values.");
+        console.warn("Backend API not reachable. Using seeded mock/cache values.");
         // Seed default anomalies for display if backend is offline/fresh
         setAnomalies([
           {

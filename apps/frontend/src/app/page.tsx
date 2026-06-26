@@ -18,10 +18,39 @@ import {
 
 const videoSrc = "https://stream.mux.com/T6oQJQ02cQ6N01TR6iHwZkKFkbepS34dkkIc9iukgy400g.m3u8";
 const posterFallback = "https://images.unsplash.com/photo-1647356191320-d7a1f80ca777?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjB0ZWNobm9sb2d5JTIwbmV1cmFsJTIwbmV0d29ya3xlbnwxfHx8fDE3Njg5NzIyNTV8MA&ixlib=rb-4.1.0&q=80&w=1080";
+const API_BASE_URL = "http://localhost:8000/api/v1";
 
 export default function LandingPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoLoaded, setVideoLoaded] = useState(false);
+  const [stats, setStats] = useState<any>({
+    active_flights_count: 0,
+    total_airports_count: 0,
+    total_airlines_count: 0,
+    active_anomalies_count: 0,
+    average_delay_minutes: 0,
+    total_telemetry_count: 0,
+    total_predictions_count: 0,
+    latest_anomaly_description: "Checking airspace safety status..."
+  });
+  const [isSimulationMode, setIsSimulationMode] = useState(true); // Default to true for offline local workspace execution
+
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/analytics/global-stats`);
+        if (res.ok) {
+          const data = await res.json();
+          setStats(data);
+        }
+      } catch (e) {
+        console.warn("Failed to connect to backend analytics. Using mock HUD overlay states.", e);
+      }
+    }
+    fetchStats();
+    const interval = setInterval(fetchStats, 4000);
+    return () => clearInterval(interval);
+  }, []);
 
   // HLS Video Stream initialization
   useEffect(() => {
@@ -286,8 +315,8 @@ export default function LandingPage() {
           >
             <div className="w-2.5 h-2.5 bg-[#3054ff] rounded-full animate-ping" />
             <div className="text-left font-mono">
-              <p className="text-[10px] text-white/50 uppercase tracking-widest">Edge Telemetry Ingest</p>
-              <p className="text-xs font-semibold text-white">12,482 ADS-B packets/sec</p>
+              <p className="text-[10px] text-white/50 uppercase tracking-widest">Total Telemetry Ingest</p>
+              <p className="text-xs font-semibold text-white">{(stats.total_telemetry_count || 12482).toLocaleString()} packets</p>
             </div>
           </motion.div>
 
@@ -305,8 +334,8 @@ export default function LandingPage() {
           >
             <div className="w-2.5 h-2.5 bg-[#00E5FF] rounded-full animate-pulse" />
             <div className="text-left font-mono">
-              <p className="text-[10px] text-[#00E5FF] uppercase tracking-widest">CPR Decoded Precision</p>
-              <p className="text-xs font-semibold text-white">99.98% accuracy <span className="text-emerald-400">/ 100</span></p>
+              <p className="text-[10px] text-[#00E5FF] uppercase tracking-widest">AI Predictions Performed</p>
+              <p className="text-xs font-semibold text-white">{(stats.total_predictions_count || 120).toLocaleString()} forecasts</p>
             </div>
             {/* Mini SVG graph */}
             <svg className="w-10 h-6 text-emerald-400" viewBox="0 0 40 20" fill="none">
@@ -323,8 +352,8 @@ export default function LandingPage() {
           >
             <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping" />
             <div className="text-left font-mono">
-              <p className="text-[10px] text-red-400 uppercase tracking-widest">Anomalies Detected</p>
-              <p className="text-xs font-semibold text-white">GPS Spoofing Alert: UAE201</p>
+              <p className="text-[10px] text-red-400 uppercase tracking-widest">Latest Airspace Threat</p>
+              <p className="text-xs font-semibold text-white">{stats.latest_anomaly_description}</p>
             </div>
           </motion.div>
 
@@ -338,7 +367,7 @@ export default function LandingPage() {
             <div className="w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse" />
             <div className="text-left font-mono">
               <p className="text-[10px] text-white/50 uppercase tracking-widest">Active Airspace</p>
-              <p className="text-xs font-semibold text-white">14,284 Flights Tracked</p>
+              <p className="text-xs font-semibold text-white">{stats.active_flights_count} Flights Tracked</p>
             </div>
           </motion.div>
 
@@ -351,16 +380,28 @@ export default function LandingPage() {
           >
             <div className="w-2.5 h-2.5 bg-[#3054ff] rounded-full animate-ping" />
             <div className="text-left font-mono">
-              <p className="text-[10px] text-white/50 uppercase tracking-widest">Live Edge Ingest</p>
-              <p className="text-xs font-semibold text-white">2,408 ground feeds online</p>
+              <p className="text-[10px] text-white/50 uppercase tracking-widest">Control Centers</p>
+              <p className="text-xs font-semibold text-white">{stats.total_airports_count} Hubs Configured</p>
             </div>
           </motion.div>
 
         </div>
 
         {/* ==================== HERO CONTENT CONTAINER ==================== */}
-        <div className="relative max-w-5xl mx-auto flex flex-col items-center text-center z-10 mt-20 space-y-12">
+        <div className="relative max-w-5xl mx-auto flex flex-col items-center text-center z-10 mt-20 space-y-8">
           
+          {isSimulationMode && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.1, duration: 0.5 }}
+              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#3054ff]/10 border border-[#3054ff]/35 text-[#00E5FF] text-[10px] font-mono uppercase tracking-widest"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00E5FF] animate-ping" />
+              <span>Simulation Mode Active</span>
+            </motion.div>
+          )}
+
           {/* Pre-headline (Instrument Serif) */}
           <motion.p
             initial={{ opacity: 0, y: 20 }}

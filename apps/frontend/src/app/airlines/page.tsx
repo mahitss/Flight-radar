@@ -37,6 +37,10 @@ export default function AirlinesDashboard() {
     route_count: 8,
     fuel_efficiency_index: 0.78
   });
+  
+  const [carbonTrends, setCarbonTrends] = useState<any[]>([]);
+  const [routeDelays, setRouteDelays] = useState<any[]>([]);
+  const [loadingCharts, setLoadingCharts] = useState(true);
 
   useEffect(() => {
     async function fetchAirlineAnalytics() {
@@ -48,7 +52,6 @@ export default function AirlinesDashboard() {
         }
       } catch (e) {
         console.warn("Backend not active, using fallback seeds.");
-        // Seed based on selection
         const seedMultiplier = selectedAirline.charCodeAt(1) * 2;
         setAnalytics({
           icao: selectedAirline,
@@ -63,29 +66,49 @@ export default function AirlinesDashboard() {
       }
     }
 
+    async function fetchChartsData() {
+      setLoadingCharts(true);
+      try {
+        const delaysRes = await fetch(`${API_BASE_URL}/airlines/${selectedAirline}/route-delays`);
+        if (delaysRes.ok) {
+          const delaysData = await delaysRes.json();
+          setRouteDelays(delaysData);
+        }
+        
+        const carbonRes = await fetch(`${API_BASE_URL}/airlines/${selectedAirline}/carbon-trends`);
+        if (carbonRes.ok) {
+          const carbonData = await carbonRes.json();
+          setCarbonTrends(carbonData);
+        }
+      } catch (e) {
+        console.warn("Backend charts load failed, using fallbacks.");
+        setRouteDelays([
+          { destination: "JFK", Mins: 14 },
+          { destination: "LHR", Mins: 22 },
+          { destination: "DXB", Mins: 9 },
+          { destination: "SIN", Mins: 6 },
+          { destination: "HND", Mins: 12 },
+          { destination: "CDG", Mins: 18 }
+        ]);
+        
+        const seedMultiplier = selectedAirline.charCodeAt(1) * 2;
+        setCarbonTrends([
+          { label: "Mon", co2: 200 + (seedMultiplier % 50) },
+          { label: "Tue", co2: 220 + (seedMultiplier % 70) },
+          { label: "Wed", co2: 240 + (seedMultiplier % 90) },
+          { label: "Thu", co2: 210 + (seedMultiplier % 40) },
+          { label: "Fri", co2: 270 + (seedMultiplier % 80) },
+          { label: "Sat", co2: 300 + (seedMultiplier % 120) },
+          { label: "Sun", co2: 250 + (seedMultiplier % 60) }
+        ]);
+      } finally {
+        setLoadingCharts(false);
+      }
+    }
+
     fetchAirlineAnalytics();
+    fetchChartsData();
   }, [selectedAirline]);
-
-  // Environmental carbon tracking chart data
-  const carbonTrends = [
-    { label: "Mon", co2: 240 },
-    { label: "Tue", co2: 270 },
-    { label: "Wed", co2: 290 },
-    { label: "Thu", co2: 220 },
-    { label: "Fri", co2: 310 },
-    { label: "Sat", co2: 340 },
-    { label: "Sun", co2: 280 }
-  ];
-
-  // Route load performance (Average delay per destination)
-  const routeDelays = [
-    { destination: "JFK", Mins: 14 },
-    { destination: "LHR", Mins: 22 },
-    { destination: "DXB", Mins: 9 },
-    { destination: "SIN", Mins: 6 },
-    { destination: "HND", Mins: 12 },
-    { destination: "CDG", Mins: 18 }
-  ];
 
   const carbonScore = Math.round(analytics.fleet_size * 22.4 * analytics.fuel_efficiency_index);
 

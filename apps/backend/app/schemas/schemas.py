@@ -148,6 +148,9 @@ class GlobalStats(BaseModel):
     total_airlines_count: int
     active_anomalies_count: int
     average_delay_minutes: float
+    total_telemetry_count: int
+    total_predictions_count: int
+    latest_anomaly_description: Optional[str] = None
 
 # AI Assistant Chat Schemas
 class ChatMessage(BaseModel):

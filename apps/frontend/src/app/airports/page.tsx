@@ -39,6 +39,13 @@ export default function AirportsDashboard() {
   });
 
   const [flightBoard, setFlightBoard] = useState<any[]>([]);
+  const [operationsHistory, setOperationsHistory] = useState<any[]>([]);
+  const [weather, setWeather] = useState<any>({
+    raw: "KJFK 261230Z 24012KT 10SM FEW030 BKN100 24/18 A2992",
+    parsed: true,
+    wind: { speed_kts: 12, direction: 240 },
+    altimeter_in_hg: 29.92
+  });
 
   useEffect(() => {
     async function fetchAirportStatus() {
@@ -49,8 +56,7 @@ export default function AirportsDashboard() {
           setStatus(data);
         }
       } catch (e) {
-        console.warn("Backend not available, using offline seeds.");
-        // Re-calculate mock indices based on selection for offline demonstration
+        console.warn("Backend status not available, using offline seeds.");
         const baseOffset = selectedHub.charCodeAt(1) * 3;
         setStatus({
           icao: selectedHub,
@@ -64,47 +70,85 @@ export default function AirportsDashboard() {
       }
     }
 
+    async function fetchAirportFlights() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/airports/${selectedHub}/flights`);
+        if (res.ok) {
+          const data = await res.json();
+          setFlightBoard(data);
+        }
+      } catch (e) {
+        console.warn("Backend flights not available, using offline generation.");
+        const carriers = ["UAE", "DAL", "BAW", "SIA", "ANA", "QFA"];
+        const aircrafts = ["B77W", "A359", "B789", "A388"];
+        const statuses = ["Scheduled", "Delayed", "Active", "Landed"];
+        const board = Array.from({ length: 6 }, (_, idx) => {
+          const isDep = idx % 2 === 0;
+          const otherApt = AIRPORT_HUBS.filter(h => h.icao !== selectedHub)[idx % (AIRPORT_HUBS.length - 1)].icao;
+          return {
+            id: idx + 100,
+            type: isDep ? "Departure" : "Arrival",
+            callsign: `${carriers[idx % carriers.length]}${Math.floor(100 + Math.random() * 800)}`,
+            aircraft: aircrafts[idx % aircrafts.length],
+            airport: otherApt,
+            time: new Date(Date.now() + (idx * 30 - 60) * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: statuses[idx % statuses.length]
+          };
+        });
+        setFlightBoard(board);
+      }
+    }
+
+    async function fetchAirportHourlyOps() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/airports/${selectedHub}/hourly-operations`);
+        if (res.ok) {
+          const data = await res.json();
+          setOperationsHistory(data);
+        }
+      } catch (e) {
+        console.warn("Backend hourly ops not available, using offline seeds.");
+        setOperationsHistory([
+          { hour: "08:00", Arrivals: 4, Departures: 6 },
+          { hour: "09:00", Arrivals: 7, Departures: 8 },
+          { hour: "10:00", Arrivals: 9, Departures: 5 },
+          { hour: "11:00", Arrivals: 5, Departures: 9 },
+          { hour: "12:00", Arrivals: 8, Departures: 7 },
+          { hour: "13:00", Arrivals: 12, Departures: 6 },
+          { hour: "14:00", Arrivals: 6, Departures: 8 }
+        ]);
+      }
+    }
+
+    async function fetchAirportWeather() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/weather/metar/${selectedHub}`);
+        if (res.ok) {
+          const data = await res.json();
+          setWeather(data);
+        }
+      } catch (e) {
+        console.warn("Backend weather not available, using offline seeds.");
+        setWeather({
+          raw: `${selectedHub} 261230Z 24012KT 9999 FEW030 BKN100 24/18 Q1013 NOSIG`,
+          parsed: true,
+          wind: { speed_kts: 12, direction: 240 },
+          altimeter_in_hg: 29.92
+        });
+      }
+    }
+
     fetchAirportStatus();
-    generateFlightBoard();
-    const interval = setInterval(fetchAirportStatus, 5000);
+    fetchAirportFlights();
+    fetchAirportHourlyOps();
+    fetchAirportWeather();
+
+    const interval = setInterval(() => {
+      fetchAirportStatus();
+      fetchAirportFlights();
+    }, 5000);
     return () => clearInterval(interval);
   }, [selectedHub]);
-
-  const generateFlightBoard = () => {
-    // Generate some mock schedule boards
-    const carriers = ["UAE", "DAL", "BAW", "SIA", "ANA", "QFA"];
-    const aircrafts = ["B77W", "A359", "B789", "A388"];
-    const statuses = ["Scheduled", "Delayed", "Active", "Landed"];
-    
-    const board = Array.from({ length: 6 }, (_, idx) => {
-      const isDep = idx % 2 === 0;
-      const otherApt = AIRPORT_HUBS.filter(h => h.icao !== selectedHub)[idx % (AIRPORT_HUBS.length - 1)].icao;
-      
-      return {
-        id: idx + 100,
-        type: isDep ? "Departure" : "Arrival",
-        callsign: `${carriers[idx % carriers.length]}${Math.floor(random(10, 999))}`,
-        aircraft: aircrafts[idx % aircrafts.length],
-        airport: otherApt,
-        time: new Date(Date.now() + (idx * 30 - 60) * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        status: statuses[idx % statuses.length]
-      };
-    });
-    setFlightBoard(board);
-  };
-
-  const random = (min: number, max: number) => Math.random() * (max - min) + min;
-
-  // Hourly operations chart data
-  const operationsHistory = [
-    { hour: "08:00", Arrivals: 4, Departures: 6 },
-    { hour: "09:00", Arrivals: 7, Departures: 8 },
-    { hour: "10:00", Arrivals: 9, Departures: 5 },
-    { hour: "11:00", Arrivals: 5, Departures: 9 },
-    { hour: "12:00", Arrivals: 8, Departures: 7 },
-    { hour: "13:00", Arrivals: 12, Departures: 6 },
-    { hour: "14:00", Arrivals: 6, Departures: 8 }
-  ];
 
   return (
     <div className="p-8 space-y-8 flex-1">
@@ -309,19 +353,23 @@ export default function AirportsDashboard() {
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Wind Velocity</p>
                 <div className="flex items-center space-x-2 mt-1">
                   <Wind className="h-4 w-4 text-[#00E5FF]" />
-                  <p className="text-sm font-bold text-slate-200">12 kts (240°)</p>
+                  <p className="text-sm font-bold text-slate-200">
+                    {weather.wind?.speed_kts || 12} kts ({weather.wind?.direction || 240}°)
+                  </p>
                 </div>
               </div>
 
               <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-900">
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Altimeter QNH</p>
-                <p className="text-sm font-bold text-slate-200 mt-1">1013.2 hPa</p>
+                <p className="text-sm font-bold text-slate-200 mt-1">
+                  {weather.altimeter_in_hg ? (weather.altimeter_in_hg * 33.8639).toFixed(1) : "1013.2"} hPa
+                </p>
               </div>
 
               <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-900 col-span-2">
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">METAR Raw Teleprinter</p>
-                <p className="text-[10px] font-mono text-[#10B981] bg-slate-950/60 p-2.5 rounded mt-2 border border-slate-900">
-                  {selectedHub} 261230Z 24012KT 9999 FEW030 BKN100 24/18 Q1013 NOSIG
+                <p className="text-[10px] font-mono text-[#10B981] bg-slate-950/60 p-2.5 rounded mt-2 border border-slate-900 whitespace-pre-wrap overflow-x-auto">
+                  {weather.raw}
                 </p>
               </div>
             </div>

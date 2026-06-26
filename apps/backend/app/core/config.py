@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     
     # TimescaleDB / PostgreSQL
     DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/aviation_db")
-    FALLBACK_DATABASE_URL: str = "sqlite:///./aviation_sqlite.db"
+    FALLBACK_DATABASE_URL: str = os.getenv("FALLBACK_DATABASE_URL", "sqlite:///./aviation_sqlite.db")
     
     # Redis
     REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
