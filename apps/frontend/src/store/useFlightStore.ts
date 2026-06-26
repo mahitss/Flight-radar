@@ -127,7 +127,9 @@ export const useFlightStore = create<FlightStoreState>((set, get) => ({
         const list: FlightData[] = await res.json();
         const map: { [icao24: string]: FlightData } = {};
         list.forEach((f) => {
-          map[f.icao24.upper ? f.icao24.toUpperCase() : f.icao24] = f;
+          if (f.icao24) {
+            map[f.icao24.toUpperCase()] = f;
+          }
         });
         set({ flights: map });
       }

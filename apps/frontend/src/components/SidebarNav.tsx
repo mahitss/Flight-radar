@@ -15,8 +15,10 @@ import {
 export default function SidebarNav() {
   const pathname = usePathname();
 
+  if (pathname === "/") return null;
+
   const navItems = [
-    { name: "Overview", href: "/", icon: LayoutDashboard },
+    { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
     { name: "Live Tracking", href: "/map", icon: Map },
     { name: "Airports", href: "/airports", icon: Building2 },
     { name: "Airlines", href: "/airlines", icon: LineChart },
