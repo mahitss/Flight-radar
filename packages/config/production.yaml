@@ -1,0 +1,9 @@
+project_name: "SkylineIQ Aviation Platform [PROD]"
+api_v1_str: "/api/v1"
+database_url: "postgresql://postgres:productionSecurePassword123!@skylineiq-db.us-east-1.rds.amazonaws.com:5432/aviation_db"
+fallback_database_url: "sqlite:///./aviation_sqlite.db"
+redis_host: "skylineiq-redis.us-east-1.cache.amazonaws.com"
+redis_port: 6379
+kafka_bootstrap_servers: "redpanda-kafka.default.svc.cluster.local:9092"
+elasticsearch_url: "http://elasticsearch-master.default.svc.cluster.local:9200"
+ai_assistant_model: "rule-based-nlp"

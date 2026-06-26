@@ -1,0 +1,9 @@
+project_name: "SkylineIQ Aviation Platform [STAGING]"
+api_v1_str: "/api/v1"
+database_url: "postgresql://postgres:stagingSecurePassword123!@skylineiq-db-staging.rds.amazonaws.com:5432/aviation_db"
+fallback_database_url: "sqlite:///./aviation_sqlite.db"
+redis_host: "redis-staging.cache.amazonaws.com"
+redis_port: 6379
+kafka_bootstrap_servers: "kafka-staging.svc.cluster.local:9092"
+elasticsearch_url: "http://elasticsearch-staging.svc.cluster.local:9200"
+ai_assistant_model: "rule-based-nlp"

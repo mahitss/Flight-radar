@@ -1,0 +1,14 @@
+# Global codeowners
+*       @mahitss
+
+# Core backend
+/apps/backend/   @mahitss
+
+# Standalone services
+/apps/ai-service/   @mahitss
+/apps/websocket-gateway/   @mahitss
+/apps/notification-service/   @mahitss
+
+# Operations and IaC
+/infrastructure/   @mahitss
+/monitoring/   @mahitss

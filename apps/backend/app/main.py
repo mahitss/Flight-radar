@@ -12,7 +12,7 @@ from backend.app.core.db import SessionLocal
 from backend.app.core.redis_client import redis_client
 from backend.app.core.auth_utils import rate_limiter
 from backend.app.models.models import init_db, Airport, Airline, Flight, DelayPrediction, FlightTelemetry
-from backend.app.routers import flights, airports, airlines, analytics, assistant, auth, weather
+from backend.app.routers import flights, airports, airlines, analytics, assistant, auth, weather, health
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -211,6 +211,7 @@ app.include_router(analytics.router, prefix=settings.API_V1_STR)
 app.include_router(assistant.router, prefix=settings.API_V1_STR)
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(weather.router, prefix=settings.API_V1_STR)
+app.include_router(health.router)
 
 @app.get("/")
 def read_root():

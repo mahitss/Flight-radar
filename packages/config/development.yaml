@@ -1,0 +1,9 @@
+project_name: "SkylineIQ Aviation Platform [DEV]"
+api_v1_str: "/api/v1"
+database_url: "postgresql://postgres:postgres@localhost:5432/aviation_db"
+fallback_database_url: "sqlite:///./aviation_sqlite.db"
+redis_host: "localhost"
+redis_port: 6379
+kafka_bootstrap_servers: "localhost:19092"
+elasticsearch_url: "http://localhost:9200"
+ai_assistant_model: "rule-based-nlp"
