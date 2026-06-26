@@ -1,0 +1,11 @@
+{
+    "origin_congestion_coeff": 0.25,
+    "dest_congestion_coeff": 0.15,
+    "airline_perf_coeff": -30.0,
+    "morning_rush_offset": 10.0,
+    "evening_rush_offset": 15.0,
+    "red_eye_offset": -5.0,
+    "intercept": 30.0,
+    "model_version": "v1.0.0",
+    "training_accuracy_r2": 0.84
+}

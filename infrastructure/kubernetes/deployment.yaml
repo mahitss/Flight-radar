@@ -1,0 +1,218 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skylineiq-config
+  namespace: default
+data:
+  DATABASE_URL: "postgresql://postgres:productionSecurePassword123!@skylineiq-db.us-east-1.rds.amazonaws.com:5432/aviation_db"
+  REDIS_HOST: "skylineiq-redis.us-east-1.cache.amazonaws.com"
+  REDIS_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: "redpanda-kafka.default.svc.cluster.local:9092"
+  ELASTICSEARCH_URL: "http://elasticsearch-master.default.svc.cluster.local:9200"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skylineiq-backend
+  namespace: default
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: skylineiq-backend
+  template:
+    metadata:
+      labels:
+        app: skylineiq-backend
+    spec:
+      containers:
+      - name: backend
+        image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-backend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8000
+        envFrom:
+        - configMapRef:
+            name: skylineiq-config
+        resources:
+          limits:
+            cpu: "1"
+            memory: 1Gi
+          requests:
+            cpu: 250m
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skylineiq-backend-service
+  namespace: default
+spec:
+  ports:
+  - port: 8000
+    targetPort: 8000
+  selector:
+    app: skylineiq-backend
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skylineiq-websocket-gateway
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: skylineiq-websocket-gateway
+  template:
+    metadata:
+      labels:
+        app: skylineiq-websocket-gateway
+    spec:
+      containers:
+      - name: websocket-gateway
+        image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-websocket-gateway:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8001
+        envFrom:
+        - configMapRef:
+            name: skylineiq-config
+        resources:
+          limits:
+            cpu: "500m"
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skylineiq-websocket-gateway-service
+  namespace: default
+spec:
+  ports:
+  - port: 8001
+    targetPort: 8001
+  selector:
+    app: skylineiq-websocket-gateway
+  type: LoadBalancer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skylineiq-ai-service
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: skylineiq-ai-service
+  template:
+    metadata:
+      labels:
+        app: skylineiq-ai-service
+    spec:
+      containers:
+      - name: ai-service
+        image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-ai-service:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8002
+        envFrom:
+        - configMapRef:
+            name: skylineiq-config
+        resources:
+          limits:
+            cpu: "2"
+            memory: 2Gi
+          requests:
+            cpu: 500m
+            memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skylineiq-ai-service-port
+  namespace: default
+spec:
+  ports:
+  - port: 8002
+    targetPort: 8002
+  selector:
+    app: skylineiq-ai-service
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skylineiq-notification-service
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: skylineiq-notification-service
+  template:
+    metadata:
+      labels:
+        app: skylineiq-notification-service
+    spec:
+      containers:
+      - name: notification-service
+        image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-notification-service:latest
+        imagePullPolicy: Always
+        envFrom:
+        - configMapRef:
+            name: skylineiq-config
+        resources:
+          limits:
+            cpu: "250m"
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skylineiq-frontend
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: skylineiq-frontend
+  template:
+    metadata:
+      labels:
+        app: skylineiq-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-frontend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 3000
+        resources:
+          limits:
+            cpu: "1"
+            memory: 1Gi
+          requests:
+            cpu: 200m
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skylineiq-frontend-service
+  namespace: default
+spec:
+  ports:
+  - port: 80
+    targetPort: 3000
+  selector:
+    app: skylineiq-frontend
+  type: LoadBalancer

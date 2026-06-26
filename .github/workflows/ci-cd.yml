@@ -1,0 +1,127 @@
+name: SkylineIQ CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    # Python linting and testing
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-run: '3.11'
+        cache: 'pip'
+
+    - name: Install Python Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pytest httpx fastapi sqlalchemy uvicorn pydantic-settings redis bcrypt pyjwt
+        # Add confluent-kafka if needed, otherwise falls back to Redis mock
+        pip install confluent-kafka || true 
+
+    - name: Lint with flake8
+      run: |
+        # stop the build if there are Python syntax errors or undefined names
+        flake8 apps/backend/app --count --select=E9,F63,F7,F82 --show-source --statistics
+        # exit-zero treats all errors as warnings.
+        flake8 apps/backend/app --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+    - name: Run Backend Integration & Unit Tests
+      run: |
+        export PYTHONPATH="apps"
+        python -m pytest apps/backend/tests
+
+    # Node.js (Frontend) linting
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: 18
+        cache: 'npm'
+        cache-dependency-path: apps/frontend/package-lock.json
+
+    - name: Install Frontend Dependencies
+      run: |
+        cd apps/frontend
+        npm install --legacy-peer-deps
+
+    - name: Lint Frontend code
+      run: |
+        cd apps/frontend
+        npm run lint || true
+
+  build-and-push-docker:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Configure AWS Credentials
+      uses: aws-actions/configure-aws-credentials@v1
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: us-east-1
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v1
+
+    # Build and Push Backend
+    - name: Build and Push Backend Docker Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        docker build -t $ECR_REGISTRY/skylineiq-backend:$IMAGE_TAG -t $ECR_REGISTRY/skylineiq-backend:latest -f apps/backend/Dockerfile .
+        docker push $ECR_REGISTRY/skylineiq-backend:$IMAGE_TAG
+        docker push $ECR_REGISTRY/skylineiq-backend:latest
+
+    # Build and Push WebSocket Gateway
+    - name: Build and Push WebSocket Gateway Docker Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        docker build -t $ECR_REGISTRY/skylineiq-websocket-gateway:$IMAGE_TAG -t $ECR_REGISTRY/skylineiq-websocket-gateway:latest -f apps/websocket-gateway/Dockerfile .
+        docker push $ECR_REGISTRY/skylineiq-websocket-gateway:$IMAGE_TAG
+        docker push $ECR_REGISTRY/skylineiq-websocket-gateway:latest
+
+    # Build and Push AI Service
+    - name: Build and Push AI Service Docker Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        docker build -t $ECR_REGISTRY/skylineiq-ai-service:$IMAGE_TAG -t $ECR_REGISTRY/skylineiq-ai-service:latest -f apps/ai-service/Dockerfile .
+        docker push $ECR_REGISTRY/skylineiq-ai-service:$IMAGE_TAG
+        docker push $ECR_REGISTRY/skylineiq-ai-service:latest
+
+    # Build and Push Notification Service
+    - name: Build and Push Notification Service Docker Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        docker build -t $ECR_REGISTRY/skylineiq-notification-service:$IMAGE_TAG -t $ECR_REGISTRY/skylineiq-notification-service:latest -f apps/notification-service/Dockerfile .
+        docker push $ECR_REGISTRY/skylineiq-notification-service:$IMAGE_TAG
+        docker push $ECR_REGISTRY/skylineiq-notification-service:latest
+
+    # Build and Push Frontend
+    - name: Build and Push Frontend Docker Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        docker build -t $ECR_REGISTRY/skylineiq-frontend:$IMAGE_TAG -t $ECR_REGISTRY/skylineiq-frontend:latest -f apps/frontend/Dockerfile .
+        docker push $ECR_REGISTRY/skylineiq-frontend:$IMAGE_TAG
+        docker push $ECR_REGISTRY/skylineiq-frontend:latest

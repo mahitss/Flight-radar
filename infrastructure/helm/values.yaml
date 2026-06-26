@@ -1,0 +1,94 @@
+global:
+  environment: production
+  awsRegion: us-east-1
+  awsAccountId: "123456789012"
+
+backend:
+  replicaCount: 3
+  image:
+    repository: skylineiq-backend
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+websocketGateway:
+  replicaCount: 2
+  image:
+    repository: skylineiq-websocket-gateway
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: LoadBalancer
+    port: 8001
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+aiService:
+  replicaCount: 2
+  image:
+    repository: skylineiq-ai-service
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: ClusterIP
+    port: 8002
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2048Mi
+    requests:
+      cpu: 500m
+      memory: 1024Mi
+
+notificationService:
+  replicaCount: 2
+  image:
+    repository: skylineiq-notification-service
+    tag: latest
+    pullPolicy: Always
+  resources:
+    limits:
+      cpu: 250m
+      memory: 256Mi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: skylineiq-frontend
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 3000
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+
+config:
+  dbUrl: "postgresql://postgres:productionSecurePassword123!@skylineiq-db.us-east-1.rds.amazonaws.com:5432/aviation_db"
+  redisHost: "skylineiq-redis.us-east-1.cache.amazonaws.com"
+  redisPort: "6379"
+  kafkaBootstrapServers: "redpanda-kafka.default.svc.cluster.local:9092"
+  elasticsearchUrl: "http://elasticsearch-master.default.svc.cluster.local:9200"

@@ -1,0 +1,13 @@
+{
+    "max_ground_speed_knots": 850.0,
+    "max_climb_rate_ft_min": 12000.0,
+    "max_vertical_speed_abs": 10000.0,
+    "gps_jump_max_speed_knots": 1200.0,
+    "emergency_squawks": [
+        "7500",
+        "7600",
+        "7700"
+    ],
+    "model_version": "v1.0.0",
+    "contamination_rate": 0.01
+}
