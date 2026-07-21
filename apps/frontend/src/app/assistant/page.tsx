@@ -14,6 +14,7 @@ import {
   ArrowRight,
   TrendingDown
 } from "lucide-react";
+import { API_BASE_URL } from "@/lib/api";
 
 interface Message {
   role: "user" | "assistant";
@@ -23,7 +24,6 @@ interface Message {
   timestamp: Date;
 }
 
-const API_BASE_URL = "http://localhost:8000/api/v1";
 
 const PROMPT_SUGGESTIONS = [
   "Show Emirates flights delayed more than 10 minutes",

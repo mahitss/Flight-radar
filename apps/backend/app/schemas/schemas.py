@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 # Airport Schemas
 class AirportBase(BaseModel):
@@ -152,6 +152,20 @@ class GlobalStats(BaseModel):
     total_predictions_count: int
     latest_anomaly_description: Optional[str] = None
 
+# Universal search schemas
+class SearchResult(BaseModel):
+    type: Literal["flight", "airport", "airline"]
+    id: str
+    title: str
+    detail: str
+    status: Optional[str] = None
+    href: str
+
+class SearchResponse(BaseModel):
+    query: str
+    total: int
+    results: List[SearchResult]
+
 # AI Assistant Chat Schemas
 class ChatMessage(BaseModel):
     role: str # user, assistant
@@ -191,4 +205,3 @@ class Token(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     role: str
-

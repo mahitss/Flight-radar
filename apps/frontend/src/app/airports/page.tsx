@@ -13,8 +13,8 @@ import {
   Wind
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
+import { API_BASE_URL } from "@/lib/api";
 
-const API_BASE_URL = "http://localhost:8000/api/v1";
 
 const AIRPORT_HUBS = [
   { icao: "KJFK", name: "JFK - New York", city: "New York", country: "United States" },

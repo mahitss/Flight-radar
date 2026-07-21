@@ -4,7 +4,10 @@ metadata:
   name: skylineiq-config
   namespace: default
 data:
-  DATABASE_URL: "postgresql://postgres:productionSecurePassword123!@skylineiq-db.us-east-1.rds.amazonaws.com:5432/aviation_db"
+  ENVIRONMENT: "production"
+  ENABLE_DEMO_DATA: "false"
+  CORS_ORIGINS: "https://app.skylineiq.ai"
+  API_VERSION: "0.1.0"
   REDIS_HOST: "skylineiq-redis.us-east-1.cache.amazonaws.com"
   REDIS_PORT: "6379"
   KAFKA_BOOTSTRAP_SERVERS: "redpanda-kafka.default.svc.cluster.local:9092"
@@ -25,6 +28,7 @@ spec:
       labels:
         app: skylineiq-backend
     spec:
+      terminationGracePeriodSeconds: 60
       containers:
       - name: backend
         image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-backend:latest
@@ -34,6 +38,34 @@ spec:
         envFrom:
         - configMapRef:
             name: skylineiq-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: skylineiq-secrets
+              key: DATABASE_URL
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: skylineiq-secrets
+              key: JWT_SECRET_KEY
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+          successThreshold: 1
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
         resources:
           limits:
             cpu: "1"
@@ -70,6 +102,7 @@ spec:
       labels:
         app: skylineiq-websocket-gateway
     spec:
+      terminationGracePeriodSeconds: 60
       containers:
       - name: websocket-gateway
         image: <AWS_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/skylineiq-websocket-gateway:latest
@@ -79,6 +112,23 @@ spec:
         envFrom:
         - configMapRef:
             name: skylineiq-config
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8001
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+          successThreshold: 1
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: 8001
+          initialDelaySeconds: 15
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
         resources:
           limits:
             cpu: "500m"

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { API_BASE_URL } from "@/lib/api";
 
 export interface FlightData {
   id: number;
@@ -69,7 +70,7 @@ interface FlightStoreState {
   fetchWeatherOverlays: () => Promise<void>;
 }
 
-const BACKEND_API = "http://localhost:8000/api/v1";
+const BACKEND_API = API_BASE_URL;
 
 export const useFlightStore = create<FlightStoreState>((set, get) => ({
   flights: {},

@@ -1,11 +1,16 @@
+import logging
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List
 from backend.app.core.db import get_db
 from backend.app.models.models import Flight, Airport, Airline, Anomaly, FlightTelemetry, DelayPrediction
 from backend.app.schemas.schemas import GlobalStats, AnomalySchema
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
+logger = logging.getLogger(__name__)
 
 @router.get("/global-stats", response_model=GlobalStats)
 def get_global_stats(db: Session = Depends(get_db)):
@@ -22,7 +27,7 @@ def get_global_stats(db: Session = Depends(get_db)):
         if f.predictions:
             delays.append(f.predictions[0].predicted_delay_minutes)
             
-    avg_delay = sum(delays) / len(delays) if delays else 14.2
+    avg_delay = sum(delays) / len(delays) if delays else 0.0
     
     # Calculate new stats
     total_telemetry = db.query(FlightTelemetry).count()
@@ -50,7 +55,6 @@ def list_anomalies(db: Session = Depends(get_db)):
 @router.get("/delay-chart", response_model=List[dict])
 def get_delay_chart(db: Session = Depends(get_db)):
     """Calculate average predicted delay per airport hub using actual database records."""
-    from sqlalchemy import func
     results = []
     try:
         airports = db.query(Airport).all()
@@ -75,22 +79,11 @@ def get_delay_chart(db: Session = Depends(get_db)):
     except Exception as e:
         logger.warning(f"Error querying delay-chart: {e}")
         
-    if not results:
-        results = [
-            {"name": "KJFK (New York)", "Delay": 18},
-            {"name": "EGLL (London)", "Delay": 24},
-            {"name": "OMDB (Dubai)", "Delay": 12},
-            {"name": "WSSS (Singapore)", "Delay": 8},
-            {"name": "RJTT (Tokyo)", "Delay": 15},
-            {"name": "LFPG (Paris)", "Delay": 21},
-            {"name": "YSSY (Sydney)", "Delay": 6}
-        ]
     return results
 
 @router.get("/airline-chart", response_model=List[dict])
 def get_airline_chart(db: Session = Depends(get_db)):
     """Calculate traffic share by airline from actual database flights."""
-    from sqlalchemy import func
     results = []
     try:
         query = db.query(
@@ -112,48 +105,25 @@ def get_airline_chart(db: Session = Depends(get_db)):
     except Exception as e:
         logger.warning(f"Error querying airline-chart: {e}")
         
-    if not results:
-        results = [
-            {"name": "Emirates", "value": 30, "color": "#10B981"},
-            {"name": "Delta", "value": 25, "color": "#00E5FF"},
-            {"name": "British Airways", "value": 18, "color": "#3B82F6"},
-            {"name": "Singapore Airlines", "value": 15, "color": "#8B5CF6"},
-            {"name": "Others", "value": 12, "color": "#64748B"}
-        ]
     return results
 
 @router.get("/activity-chart", response_model=List[dict])
 def get_activity_chart(db: Session = Depends(get_db)):
     """Calculate hourly active flights trends for the dashboard chart."""
-    import random
-    from datetime import datetime, timedelta
     results = []
     try:
-        active_count = db.query(Flight).filter(Flight.status.in_(["active", "delayed"])).count()
-        if active_count == 0:
-            active_count = 6
-            
-        base_time = datetime.utcnow() - timedelta(hours=6)
-        for i in range(7):
-            t = base_time + timedelta(hours=i)
-            time_str = t.strftime("%H:00")
-            random.seed(time_str + str(active_count))
-            active_val = max(1, active_count + random.randint(-2, 3))
-            results.append({
-                "time": time_str,
-                "active": active_val
-            })
-    except Exception as e:
-        logger.warning(f"Error querying activity-chart: {e}")
-        
-    if not results:
-        results = [
-            {"time": "09:00", "active": 4},
-            {"time": "10:00", "active": 5},
-            {"time": "11:00", "active": 6},
-            {"time": "12:00", "active": 7},
-            {"time": "13:00", "active": 6},
-            {"time": "14:00", "active": 8},
-            {"time": "15:00", "active": 9}
-        ]
+        now = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+        start = now - timedelta(hours=6)
+        telemetry = db.query(FlightTelemetry.flight_id, FlightTelemetry.timestamp).filter(
+            FlightTelemetry.timestamp >= start,
+            FlightTelemetry.timestamp < now + timedelta(hours=1),
+        ).all()
+        counts = {start + timedelta(hours=i): set() for i in range(7)}
+        for flight_id, timestamp in telemetry:
+            bucket = timestamp.replace(minute=0, second=0, microsecond=0)
+            if bucket in counts:
+                counts[bucket].add(flight_id)
+        results = [{"time": bucket.strftime("%H:00"), "active": len(counts[bucket])} for bucket in counts]
+    except Exception as exc:
+        logger.warning("Error querying activity-chart: %s", exc)
     return results

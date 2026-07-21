@@ -27,8 +27,8 @@ import {
   AreaChart, 
   Area 
 } from "recharts";
+import { API_BASE_URL } from "@/lib/api";
 
-const API_BASE_URL = "http://localhost:8000/api/v1";
 
 export default function OverviewDashboard() {
   const [stats, setStats] = useState({
@@ -105,7 +105,6 @@ export default function OverviewDashboard() {
         }
       } catch (error) {
         console.warn("Backend API not reachable. Using seeded mock/cache values.");
-        // Seed default anomalies for display if backend is offline/fresh
         setAnomalies([
           {
             flight_callsign: "UAE201",

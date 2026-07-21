@@ -5,15 +5,16 @@ from sqlalchemy import text
 from typing import Dict, Any
 
 from packages.database.database import get_db, redis_client, es_client
+from backend.app.core.config import settings
 
 router = APIRouter(tags=["Observability"])
 
 # In-memory metrics storage for local fallback when prometheus_client is absent
 metrics_store = {
-    "adsb_frames_processed_total": 1250,
-    "websocket_connections_active": 3,
-    "ai_inference_duration_seconds": 0.045,
-    "database_query_duration_seconds": 0.012
+    "adsb_frames_processed_total": 0,
+    "websocket_connections_active": 0,
+    "ai_inference_duration_seconds": 0,
+    "database_query_duration_seconds": 0
 }
 
 try:
@@ -39,14 +40,14 @@ def readiness_probe(db: Session = Depends(get_db)):
     # Check Database
     try:
         db.execute(text("SELECT 1"))
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Database not ready: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database dependency is not ready.")
         
     # Check Redis
     try:
         redis_client.ping()
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Redis not ready: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cache dependency is not ready.")
         
     return {"status": "ready"}
 
@@ -82,6 +83,10 @@ def health_check(db: Session = Depends(get_db)):
 
     return {
         "status": "healthy" if status_code == 200 else "unhealthy",
+        "service": "skylineiq-api",
+        "version": settings.API_VERSION,
+        "environment": settings.ENVIRONMENT,
+        "data_source": "demo" if settings.ENABLE_DEMO_DATA else "provider",
         "dependencies": {
             "timescaledb": db_status,
             "redis": redis_status,
@@ -93,8 +98,6 @@ def health_check(db: Session = Depends(get_db)):
 def get_metrics():
     """Exposes Prometheus-formatted metrics logs for scraping."""
     if PROMETHEUS_AVAILABLE:
-        # Simulate incrementing counts for display
-        FRAMES_COUNTER.inc(5)
         SOCKETS_GAUGE.set(len(redis_client.hgetall("active_positions")) if hasattr(redis_client, "hgetall") else 3)
         return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
     

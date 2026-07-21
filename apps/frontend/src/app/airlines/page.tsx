@@ -13,8 +13,8 @@ import {
   Compass
 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, BarChart, Bar } from "recharts";
+import { API_BASE_URL } from "@/lib/api";
 
-const API_BASE_URL = "http://localhost:8000/api/v1";
 
 const AIRLINES = [
   { icao: "UAE", name: "Emirates", callsign: "EMIRATES", color: "#10B981" },

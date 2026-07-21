@@ -1,8 +1,11 @@
 import json
 import logging
 import asyncio
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
@@ -12,10 +15,10 @@ from backend.app.core.db import SessionLocal
 from backend.app.core.redis_client import redis_client
 from backend.app.core.auth_utils import rate_limiter
 from backend.app.models.models import init_db, Airport, Airline, Flight, DelayPrediction, FlightTelemetry
-from backend.app.routers import flights, airports, airlines, analytics, assistant, auth, weather, health
+from backend.app.routers import flights, airports, airlines, analytics, assistant, auth, weather, health, search
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO), format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 # WebSocket connection manager
@@ -175,7 +178,10 @@ async def lifespan(app: FastAPI):
     
     db = SessionLocal()
     try:
-        seed_data(db)
+        if settings.ENABLE_DEMO_DATA:
+            seed_data(db)
+        else:
+            logger.info("Demo seed disabled; waiting for a configured provider feed.")
     finally:
         db.close()
         
@@ -197,11 +203,40 @@ app = FastAPI(
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust for production
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+def error_payload(request: Request, code: str, message: str, details=None) -> dict:
+    return {"error": {"code": code, "message": message, "request_id": getattr(request.state, "request_id", "unknown"), **({"details": details} if details else {})}}
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    message = exc.detail if isinstance(exc.detail, str) else "Request could not be completed."
+    return JSONResponse(status_code=exc.status_code, content=error_payload(request, f"HTTP_{exc.status_code}", message), headers=exc.headers)
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content=error_payload(request, "VALIDATION_ERROR", "Request validation failed.", exc.errors()))
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled request exception")
+    return JSONResponse(status_code=500, content=error_payload(request, "INTERNAL_ERROR", "An unexpected internal error occurred."))
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 
 # Register Routers
 app.include_router(flights.router, prefix=settings.API_V1_STR)
@@ -211,11 +246,12 @@ app.include_router(analytics.router, prefix=settings.API_V1_STR)
 app.include_router(assistant.router, prefix=settings.API_V1_STR)
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(weather.router, prefix=settings.API_V1_STR)
+app.include_router(search.router, prefix=settings.API_V1_STR)
 app.include_router(health.router)
 
 @app.get("/")
 def read_root():
-    return {"message": "Aviation Intelligence Platform REST & WebSocket API", "status": "running"}
+    return {"service": settings.PROJECT_NAME, "version": settings.API_VERSION, "environment": settings.ENVIRONMENT, "status": "running"}
 
 # Real-time WebSocket Endpoint
 @app.websocket("/api/v1/ws/positions")

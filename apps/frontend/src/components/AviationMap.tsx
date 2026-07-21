@@ -19,6 +19,7 @@ import {
   Plane
 } from "lucide-react";
 import { useFlightStore, FlightData } from "@/store/useFlightStore";
+import { apiUrl } from "@/lib/api";
 
 export default function AviationMap() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -29,6 +30,7 @@ export default function AviationMap() {
   const weatherLayersRef = useRef<L.Rectangle[]>([]);
   const trailPolylineRef = useRef<L.Polyline | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
 
   // Zustand State hooks
   const {
@@ -111,7 +113,7 @@ export default function AviationMap() {
     setupWebSocket();
 
     return () => {
-      if (socketRef.current) socketRef.current.close();
+      teardownConnection();
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -120,53 +122,135 @@ export default function AviationMap() {
   }, []);
 
   // Setup WebSocket connection via dedicated port 8001 gateway
-  const setupWebSocket = () => {
+  const websocketUrl = process.env.NEXT_PUBLIC_WEBSOCKET_URL || "ws://localhost:8001/ws/positions";
+  const sseUrl = process.env.NEXT_PUBLIC_SSE_URL || "http://localhost:8001/sse/positions";
+  const reconnectAttempts = useRef(0);
+  const reconnectTimer = useRef<NodeJS.Timeout | null>(null);
+
+  const backoffDelay = (attempt: number) => {
+    const base = Math.min(30000, 500 * Math.pow(2, Math.min(attempt, 6)));
+    const jitter = Math.floor(Math.random() * 1000);
+    return base + jitter;
+  };
+
+  const teardownConnection = () => {
+    if (reconnectTimer.current) {
+      clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+    }
+    if (socketRef.current) {
+      socketRef.current.close();
+      socketRef.current = null;
+    }
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
+  };
+
+  const handleMessage = (payload: string) => {
     try {
-      const ws = new WebSocket("ws://localhost:8001/ws/positions");
+      const msg = JSON.parse(payload);
+
+      if (msg.type === "init") {
+        const flightsMap: { [icao24: string]: FlightData } = {};
+        msg.data.forEach((f: FlightData) => {
+          flightsMap[f.icao24.toUpperCase()] = f;
+        });
+        setFlights(flightsMap);
+        return;
+      }
+
+      if (msg.type === "ping") {
+        socketRef.current?.send("pong");
+        return;
+      }
+
+      if (msg.type === "update") {
+        const flightUpdate: FlightData = msg.data;
+        const icao = flightUpdate.icao24.toUpperCase();
+        updateFlight(icao, flightUpdate);
+      }
+    } catch (e) {
+      console.error("Error parsing WebSocket message:", e);
+    }
+  };
+
+  const maxWebSocketAttempts = 4;
+
+  const scheduleReconnect = (useSSE = false) => {
+    if (reconnectTimer.current) {
+      clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+    }
+    reconnectAttempts.current += 1;
+    const delay = backoffDelay(reconnectAttempts.current);
+    reconnectTimer.current = setTimeout(() => {
+      reconnectTimer.current = null;
+      if (useSSE || reconnectAttempts.current >= maxWebSocketAttempts) {
+        connectSSE();
+      } else {
+        setupWebSocket();
+      }
+    }, delay);
+  };
+
+  const connectSSE = () => {
+    try {
+      const eventSource = new EventSource(sseUrl);
+      eventSource.onopen = () => {
+        setConnected(true);
+        reconnectAttempts.current = 0;
+      };
+      eventSource.onmessage = (event) => {
+        handleMessage(event.data);
+      };
+      eventSource.onerror = () => {
+        setConnected(false);
+        eventSource.close();
+        eventSourceRef.current = null;
+        scheduleReconnect(true);
+      };
+      socketRef.current = null;
+      eventSourceRef.current = eventSource;
+      return eventSource;
+    } catch (error) {
+      console.error("Failed to connect SSE fallback:", error);
+      setConnected(false);
+      scheduleReconnect(true);
+      return null;
+    }
+  };
+
+  const setupWebSocket = () => {
+    teardownConnection();
+
+    try {
+      const ws = new WebSocket(websocketUrl);
       socketRef.current = ws;
 
       ws.onopen = () => {
         setConnected(true);
+        reconnectAttempts.current = 0;
       };
 
       ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          
-          if (msg.type === "init") {
-            const flightsMap: { [icao24: string]: FlightData } = {};
-            msg.data.forEach((f: FlightData) => {
-              flightsMap[f.icao24.toUpperCase()] = f;
-            });
-            setFlights(flightsMap);
-            return;
-          }
-
-          if (msg.type === "ping") {
-            ws.send("pong");
-            return;
-          }
-          
-          if (msg.type === "update") {
-            const flightUpdate: FlightData = msg.data;
-            const icao = flightUpdate.icao24.toUpperCase();
-            
-            // Update store
-            updateFlight(icao, flightUpdate);
-          }
-        } catch (e) {
-          console.error("Error parsing WebSocket message:", e);
-        }
+        handleMessage(event.data);
       };
 
       ws.onclose = () => {
         setConnected(false);
-        setTimeout(setupWebSocket, 3000);
+        scheduleReconnect();
+      };
+
+      ws.onerror = () => {
+        setConnected(false);
+        ws.close();
       };
     } catch (e) {
       console.error("Failed to connect websocket:", e);
       setConnected(false);
-      setTimeout(setupWebSocket, 5000);
+      scheduleReconnect();
     }
   };
 
@@ -305,7 +389,7 @@ export default function AviationMap() {
     }
 
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/flights/${f.id}/trail`);
+      const res = await fetch(apiUrl(`/flights/${f.id}/trail`));
       if (res.ok) {
         const trail = await res.json();
         setFlightTrail(trail);
@@ -347,7 +431,7 @@ export default function AviationMap() {
     setPlaybackIndex(0);
 
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/flights/${selectedFlight.id}/playback`);
+      const res = await fetch(apiUrl(`/flights/${selectedFlight.id}/playback`));
       if (res.ok) {
         const data = await res.json();
         if (data.length > 0) {

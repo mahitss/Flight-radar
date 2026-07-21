@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Hls from "hls.js";
 import { motion } from "motion/react";
+import MarketingSections from "@/components/MarketingSections";
+import { API_BASE_URL } from "@/lib/api";
 import { 
   ArrowRight, 
   ChevronDown, 
@@ -18,7 +20,6 @@ import {
 
 const videoSrc = "https://stream.mux.com/T6oQJQ02cQ6N01TR6iHwZkKFkbepS34dkkIc9iukgy400g.m3u8";
 const posterFallback = "https://images.unsplash.com/photo-1647356191320-d7a1f80ca777?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjB0ZWNobm9sb2d5JTIwbmV1cmFsJTIwbmV0d29ya3xlbnwxfHx8fDE3Njg5NzIyNTV8MA&ixlib=rb-4.1.0&q=80&w=1080";
-const API_BASE_URL = "http://localhost:8000/api/v1";
 
 export default function LandingPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -33,7 +34,7 @@ export default function LandingPage() {
     total_predictions_count: 0,
     latest_anomaly_description: "Checking airspace safety status..."
   });
-  const [isSimulationMode, setIsSimulationMode] = useState(true); // Default to true for offline local workspace execution
+  const [dataSource, setDataSource] = useState<"connected" | "demo">("demo");
 
   useEffect(() => {
     async function fetchStats() {
@@ -42,9 +43,11 @@ export default function LandingPage() {
         if (res.ok) {
           const data = await res.json();
           setStats(data);
+          setDataSource("connected");
         }
       } catch (e) {
-        console.warn("Failed to connect to backend analytics. Using mock HUD overlay states.", e);
+        console.warn("Failed to connect to backend analytics.", e);
+        setDataSource("demo");
       }
     }
     fetchStats();
@@ -390,7 +393,7 @@ export default function LandingPage() {
         {/* ==================== HERO CONTENT CONTAINER ==================== */}
         <div className="relative max-w-5xl mx-auto flex flex-col items-center text-center z-10 mt-20 space-y-8">
           
-          {isSimulationMode && (
+          {dataSource === "demo" && (
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -467,35 +470,32 @@ export default function LandingPage() {
         {/* ==================== PARTNERS & TRUSTED BY GRID ==================== */}
         <div className="relative w-full max-w-5xl mx-auto z-10 mt-28 text-center space-y-6">
           <p className="text-[10px] font-mono tracking-[0.2em] text-white/40 uppercase">
-            Trusted by Enterprise Operators Worldwide
+            Built for the teams who move aviation forward
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-16 gap-y-8 opacity-40 hover:opacity-75 transition-opacity duration-500">
-            {/* Airbus */}
-            <span className="text-white text-lg font-bold tracking-widest font-mono">AIRBUS</span>
-            {/* Boeing */}
-            <span className="text-white text-lg font-bold tracking-widest font-mono">BOEING</span>
-            {/* Emirates */}
-            <span className="text-white text-lg font-bold tracking-widest font-mono">EMIRATES</span>
-            {/* Vercel */}
+            <span className="text-white text-lg font-bold tracking-widest font-mono">FLEET OPS</span>
+            <span className="text-white text-lg font-bold tracking-widest font-mono">AIRPORTS</span>
+            <span className="text-white text-lg font-bold tracking-widest font-mono">DISPATCH</span>
             <div className="flex items-center gap-1">
               <svg className="w-4 h-4 fill-current text-white" viewBox="0 0 24 24">
                 <path d="M24 22.525H0L12 1.475L24 22.525Z" />
               </svg>
-              <span className="text-white text-sm font-semibold tracking-wider font-sans">Vercel</span>
+              <span className="text-white text-sm font-semibold tracking-wider font-sans">Ground teams</span>
             </div>
             {/* Cloudflare */}
             <div className="flex items-center gap-1.5">
               <svg className="w-5 h-5 fill-current text-white" viewBox="0 0 24 24">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.5c0 .28-.22.5-.5.5h-1c-.28 0-.5-.22-.5-.5v-1c0-.28.22-.5.5-.5h1c.28 0.5.22.5.5.5v1zm0-3c0 .28-.22.5-.5.5h-1c-.28 0-.5-.22-.5-.5v-4c0-.28.22-.5.5-.5h1c.28 0 .5.22.5.5v4z" />
               </svg>
-              <span className="text-white text-sm font-semibold tracking-wider font-sans">Cloudflare</span>
+              <span className="text-white text-sm font-semibold tracking-wider font-sans">Safety teams</span>
             </div>
           </div>
         </div>
 
       </section>
 
-      {/* ==================== CORE PLATFORM FEATURES SECTION ==================== */}
+      {false && <>
+      {/* Legacy marketing section retained temporarily as design reference. */}
       <section id="features" className="relative w-full z-10 bg-black/90 py-24 border-t border-white/5">
         
         {/* Decorative Grid Backdrop */}
@@ -589,6 +589,14 @@ export default function LandingPage() {
       <footer className="relative w-full z-10 py-12 bg-black text-center text-white/40 border-t border-white/5 text-xs">
         <p>© 2026 SkylineIQ. All rights reserved. Built for global airspace tracking intelligence.</p>
       </footer>
+      </>}
+
+      <MarketingSections
+        dataSource={dataSource}
+        flights={stats.active_flights_count}
+        airports={stats.total_airports_count}
+        predictions={stats.total_predictions_count}
+      />
 
     </div>
   );

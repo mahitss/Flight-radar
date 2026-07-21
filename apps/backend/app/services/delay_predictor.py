@@ -1,4 +1,3 @@
-import random
 import logging
 from datetime import datetime
 from typing import Dict, Any
@@ -65,8 +64,9 @@ class DelayPredictor:
         elif 0 <= hour <= 5:   # Late night/red-eye (fewer delays)
             time_factor = -5
             
-        # Add a random weather simulation factor (representing wind/thunderstorms)
-        weather_factor = random.choice([0, 0, 0, 5, 10, 25])  # 33% chance of weather influence
+        # Weather telemetry is not an input to this contract yet. Keep this
+        # deterministic rather than fabricating storm impact or confidence.
+        weather_factor = 0
         
         # Combine parameters to get predicted delay
         predicted_delay = int(max(0, dep_delay_factor + arr_delay_factor + airline_delay_factor + time_factor + weather_factor))
@@ -78,7 +78,7 @@ class DelayPredictor:
         if origin_congestion > 80 or dest_congestion > 80:
             base_confidence -= 0.10
         
-        confidence = round(max(0.50, min(0.98, base_confidence + random.uniform(-0.05, 0.05))), 2)
+        confidence = round(max(0.50, min(0.98, base_confidence)), 2)
 
         return {
             "predicted_delay_minutes": predicted_delay,

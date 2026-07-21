@@ -188,10 +188,11 @@ resource "aws_db_instance" "postgres" {
   instance_class         = "db.t3.medium"
   db_name                = "aviation_db"
   username               = "postgres"
-  password               = "productionSecurePassword123!"
+  manage_master_user_password = true
   db_subnet_group_name   = aws_db_subnet_group.db.name
   vpc_security_group_ids = [aws_security_group.rds.id]
-  skip_final_snapshot    = true
+  skip_final_snapshot    = var.environment != "production"
+  deletion_protection    = var.environment == "production"
 
   tags = {
     Name        = "${var.project_name}-db"

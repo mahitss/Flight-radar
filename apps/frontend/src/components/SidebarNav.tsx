@@ -8,8 +8,11 @@ import {
   Building2, 
   LineChart, 
   Sparkles, 
-  AlertOctagon, 
-  LayoutDashboard 
+  LayoutDashboard,
+  History,
+  Bell,
+  HeartPulse,
+  Search
 } from "lucide-react";
 
 export default function SidebarNav() {
@@ -20,13 +23,18 @@ export default function SidebarNav() {
   const navItems = [
     { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
     { name: "Live Tracking", href: "/map", icon: Map },
+    { name: "Search", href: "/search", icon: Search },
     { name: "Airports", href: "/airports", icon: Building2 },
     { name: "Airlines", href: "/airlines", icon: LineChart },
     { name: "AI Assistant", href: "/assistant", icon: Sparkles },
+    { name: "Historical replay", href: "/replay", icon: History },
+    { name: "Notifications", href: "/notifications", icon: Bell },
+    { name: "System health", href: "/health", icon: HeartPulse },
   ];
 
   return (
-    <aside className="w-64 bg-slate-950/80 border-r border-slate-800/60 flex flex-col justify-between h-screen shrink-0 backdrop-blur-md">
+    <>
+    <aside className="hidden md:flex w-64 bg-slate-950/80 border-r border-slate-800/60 flex-col justify-between h-screen shrink-0 backdrop-blur-md">
       {/* Header / Brand */}
       <div className="p-6 border-b border-slate-900">
         <Link href="/" className="flex items-center space-x-3 group">
@@ -35,7 +43,7 @@ export default function SidebarNav() {
           </div>
           <div>
             <h1 className="font-bold text-lg tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-slate-100 to-slate-300">
-              SKY<span className="text-[#00E5FF]">PULSE</span>
+              SKYLINE<span className="text-[#00E5FF]">IQ</span>
             </h1>
             <span className="text-[10px] text-slate-500 tracking-widest font-mono uppercase block -mt-1">
               Aviation Intelligence
@@ -79,11 +87,19 @@ export default function SidebarNav() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-emerald-400 tracking-wider">LIVE INGESTION</p>
             <p className="text-[9px] text-slate-500 font-mono overflow-hidden text-ellipsis whitespace-nowrap">
-              Connected to Edge Feed
+              Feed status verified in workspace
             </p>
           </div>
         </div>
       </div>
     </aside>
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-around border-t border-slate-800/80 bg-slate-950/95 px-2 py-2 backdrop-blur-xl md:hidden">
+      {navItems.slice(0, 5).map((item) => {
+        const Icon = item.icon;
+        const isActive = pathname === item.href;
+        return <Link key={item.name} href={item.href} aria-current={isActive ? "page" : undefined} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] ${isActive ? "text-cyan-300" : "text-slate-500"}`}><Icon className="h-4 w-4"/><span className="max-w-full truncate">{item.name}</span></Link>;
+      })}
+    </nav>
+    </>
   );
 }

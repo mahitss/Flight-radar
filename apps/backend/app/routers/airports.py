@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from datetime import datetime, timedelta
 from backend.app.core.db import get_db
 from backend.app.models.models import Airport, Flight
 from backend.app.schemas.schemas import AirportSchema, AirportTrafficSummary
@@ -91,20 +92,25 @@ def get_airport_flights(icao: str, db: Session = Depends(get_db)):
 
 @router.get("/{icao}/hourly-operations", response_model=List[dict])
 def get_airport_hourly_operations(icao: str, db: Session = Depends(get_db)):
-    """Calculate the distribution of arrivals and departures over standard hourly intervals."""
+    """Calculate hourly operations from scheduled/actual flight timestamps."""
     icao_clean = icao.upper().strip()
-    # Simple simulated history using database base load or static groups
-    hours = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00"]
-    import random
-    random.seed(icao_clean)
-    
-    results = []
-    for h in hours:
-        arrs = random.randint(2, 10)
-        deps = random.randint(3, 12)
-        results.append({
-            "hour": h,
-            "Arrivals": arrs,
-            "Departures": deps
-        })
+    airport = db.query(Airport).filter(Airport.icao == icao_clean).first()
+    if not airport:
+        raise HTTPException(status_code=404, detail="Airport not found")
+
+    now = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+    start = now - timedelta(hours=23)
+    results = [{"hour": (start + timedelta(hours=i)).strftime("%H:%M"), "Arrivals": 0, "Departures": 0} for i in range(24)]
+    flights = db.query(Flight).filter((Flight.origin_icao == icao_clean) | (Flight.destination_icao == icao_clean)).all()
+    for flight in flights:
+        if flight.origin_icao == icao_clean:
+            timestamp = flight.actual_departure or flight.scheduled_departure
+            key = "Departures"
+        else:
+            timestamp = flight.actual_arrival or flight.scheduled_arrival
+            key = "Arrivals"
+        if timestamp and start <= timestamp <= now + timedelta(hours=1):
+            index = int((timestamp - start).total_seconds() // 3600)
+            if 0 <= index < len(results):
+                results[index][key] += 1
     return results

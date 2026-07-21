@@ -29,6 +29,19 @@ def test_get_active_flights():
     assert len(response.json()) > 0
     assert "callsign" in response.json()[0]
 
+def test_universal_search_returns_typed_aviation_results():
+    response = client.get("/api/v1/search", params={"q": "KJFK"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["query"] == "KJFK"
+    assert data["total"] >= 1
+    assert any(item["type"] == "airport" and item["id"] == "KJFK" for item in data["results"])
+    assert all({"type", "id", "title", "detail", "href"}.issubset(item) for item in data["results"])
+
+def test_universal_search_validates_short_queries():
+    response = client.get("/api/v1/search", params={"q": "x"})
+    assert response.status_code == 422
+
 def test_get_airport_status():
     # Test seeded JFK
     response = client.get("/api/v1/airports/KJFK/status")
@@ -127,4 +140,3 @@ def test_user_authentication_flow():
     assert response_me.status_code == 200
     data_me = response_me.json()
     assert data_me["email"] == test_email
-

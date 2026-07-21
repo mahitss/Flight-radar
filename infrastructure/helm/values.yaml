@@ -87,8 +87,15 @@ frontend:
       memory: 512Mi
 
 config:
-  dbUrl: "postgresql://postgres:productionSecurePassword123!@skylineiq-db.us-east-1.rds.amazonaws.com:5432/aviation_db"
+  environment: production
+  enableDemoData: false
+  corsOrigins: "https://app.skylineiq.ai"
   redisHost: "skylineiq-redis.us-east-1.cache.amazonaws.com"
   redisPort: "6379"
   kafkaBootstrapServers: "redpanda-kafka.default.svc.cluster.local:9092"
   elasticsearchUrl: "http://elasticsearch-master.default.svc.cluster.local:9200"
+
+secrets:
+  existingSecret: skylineiq-secrets
+  databaseUrlKey: DATABASE_URL
+  jwtSecretKey: JWT_SECRET_KEY

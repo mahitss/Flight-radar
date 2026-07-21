@@ -1,5 +1,5 @@
 import uuid
-from fastapi import Depends, HTTPException, status, Request
+from fastapi import Depends, HTTPException, status, Request, Response
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from datetime import datetime
@@ -36,6 +36,22 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User associated with this token does not exist."
         )
+    # Validate session binding (sid) exists and is active
+    session_id = payload.get("sid")
+    if session_id:
+        session = db.query(UserSession).filter(UserSession.session_id == session_id, UserSession.user_id == int(user_id)).first()
+        if not session:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token session is invalid or has been revoked."
+            )
+        # Update last activity timestamp for session traceability
+        try:
+            session.last_activity = datetime.utcnow()
+            db.add(session)
+            db.commit()
+        except Exception:
+            db.rollback()
     return user
 
 class RoleChecker:

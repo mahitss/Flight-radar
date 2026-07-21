@@ -14,8 +14,11 @@ try:
     connection.close()
     logger.info("Successfully connected to TimescaleDB / PostgreSQL.")
 except Exception as e:
+    if settings.ENVIRONMENT.lower() in {"production", "staging"}:
+        raise RuntimeError("Primary database is unavailable outside development; refusing SQLite fallback") from e
+    safe_target = settings.DATABASE_URL.rsplit("@", 1)[-1]
     logger.warning(
-        f"Failed to connect to TimescaleDB at {settings.DATABASE_URL} ({e}). "
+        f"Failed to connect to TimescaleDB at {safe_target} ({e}). "
         f"Falling back to local SQLite at {settings.FALLBACK_DATABASE_URL}"
     )
     engine = create_engine(

@@ -1,7 +1,6 @@
 import re
-import random
 import logging
-from datetime import datetime
+from urllib.request import Request, urlopen
 from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -20,7 +19,7 @@ METAR_REGEX = re.compile(
 )
 
 class WeatherEngine:
-    """Parses and simulates aviation weather report structures (METAR/TAF)."""
+    """Parses METAR reports and retrieves them from the public aviation feed."""
 
     @staticmethod
     def parse_metar(metar_str: str) -> Dict[str, Any]:
@@ -85,41 +84,30 @@ class WeatherEngine:
         }
 
     @classmethod
-    def generate_mock_metar(cls, icao: str) -> str:
-        """Generates a realistic mock METAR string for a given airport code."""
-        # Clean inputs
-        icao = icao.upper().strip()
-        day = datetime.utcnow().strftime("%d")
-        hour_min = datetime.utcnow().strftime("%H%M")
-        
-        # Build weather states
-        wind_dir = random.choice([0, 90, 180, 270, 310, 360])
-        wind_speed = random.randint(5, 25)
-        wind_gust = f"G{wind_speed + random.randint(5, 12)}" if wind_speed > 15 else ""
-        
-        visibility = random.choice([5, 8, 10, 10, 10])
-        clouds = random.choice([
-            "FEW025 SCT050 BKN120", 
-            "SCT035 BKN080", 
-            "BKN045 OVC100", 
-            "FEW100", 
-            "SCT040 BKN250"
-        ])
-        
-        temp = random.randint(10, 32)
-        dewpoint = temp - random.randint(1, 8)
-        
-        temp_str = f"M{abs(temp):02d}" if temp < 0 else f"{temp:02d}"
-        dp_str = f"M{abs(dewpoint):02d}" if dewpoint < 0 else f"{dewpoint:02d}"
-        
-        altimeter = random.randint(2980, 3020)
-        
-        return f"{icao} {day}{hour_min}Z {wind_dir:03d}{wind_speed:02d}{wind_gust}KT {visibility}SM {clouds} {temp_str}/{dp_str} A{altimeter}"
-
-    @classmethod
     def get_airport_weather(cls, icao: str) -> Dict[str, Any]:
-        """Fetches and parses weather for an airport."""
-        raw_metar = cls.generate_mock_metar(icao)
-        return cls.parse_metar(raw_metar)
+        """Fetch the latest METAR; report an explicit unavailable state on outage."""
+        station = icao.upper().strip()
+        request = Request(
+            f"https://aviationweather.gov/api/data/metar?ids={station}&format=raw&hours=2",
+            headers={"User-Agent": "SkylineIQ/1.0 aviation-intelligence"},
+        )
+        try:
+            with urlopen(request, timeout=5) as response:
+                raw_metar = response.read().decode("utf-8").strip().splitlines()[0]
+            parsed = cls.parse_metar(raw_metar)
+            parsed["source"] = "aviationweather.gov"
+            parsed["available"] = parsed.get("parsed", False)
+            return parsed
+        except Exception as exc:
+            logger.warning("Weather provider unavailable for %s: %s", station, exc)
+            return {
+                "station": station,
+                "parsed": False,
+                "available": False,
+                "source": "aviationweather.gov",
+                "error": "Weather data is temporarily unavailable.",
+                "wind": None,
+                "cloud_layers": [],
+            }
 
 weather_engine = WeatherEngine()
